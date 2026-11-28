@@ -68,7 +68,7 @@ if (-not $own) {
     if (-not $own) { Log 'Alte Instanz reagiert nicht - Start abgebrochen.'; exit }
 }
 [void]$script:QuitEvent.Reset()
-$script:Version = 'deckos-205'
+$script:Version = 'deckos-207'
 Log '--- Start'
 Log "Version $($script:Version)"
 
@@ -792,6 +792,94 @@ public static class DeckIconX2 {
         } catch { Log "Medien nach vorn: $_" }
     }
     # Vivaldi mit fester Seite oeffnen (neuer Tab im laufenden Fenster)
+    function Get-VivaldiExe {
+        foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe') { try { $v = (Get-ItemProperty $k -ErrorAction Stop).'(default)'; if ($v -and (Test-Path $v)) { return $v } } catch { } }
+        foreach ($c in @((Join-Path $env:LOCALAPPDATA 'Vivaldi\Application\vivaldi.exe'), (Join-Path $env:ProgramFiles 'Vivaldi\Application\vivaldi.exe'))) { if (Test-Path $c) { return $c } }
+        return $null
+    }
+    # deckos-207: Makro „Vivaldi“ – Auswahl Hauptmonitor oder Deck (Fenster maximiert ueber das ganze Deck-Display)
+    function Use-DeckWin {
+        if ('DeckWin' -as [type]) { return $true }
+        try {
+            Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class DeckWin {
+    [StructLayout(LayoutKind.Sequential)] public struct RC { public int L, T, R, B; }
+    delegate bool EP(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EP cb, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    // sichtbare Browser-Hauptfenster der Prozesse, oberstes zuerst
+    public static IntPtr[] Windows(int[] pids) {
+        var set = new List<uint>(); foreach (int p in pids) set.Add((uint)p);
+        var l = new List<IntPtr>();
+        EnumWindows(delegate (IntPtr h, IntPtr x) {
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            if (!set.Contains(pid) || !IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+            var c = new StringBuilder(64); GetClassName(h, c, 64);
+            if (c.ToString() != "Chrome_WidgetWin_1" || GetWindowTextLength(h) == 0) return true;
+            RC r; GetWindowRect(h, out r); if (r.R - r.L < 200 || r.B - r.T < 150) return true;
+            l.Add(h); return true;
+        }, IntPtr.Zero);
+        return l.ToArray();
+    }
+    public static int[] Center(IntPtr h) { RC r; GetWindowRect(h, out r); return new int[] { (r.L + r.R) / 2, (r.T + r.B) / 2 }; }
+    // Fenster auf den Bildschirm (x, y, w, h) legen und dort maximieren
+    public static void MaxOn(IntPtr h, int x, int y, int w, int hh) {
+        if (IsZoomed(h) || IsIconic(h)) ShowWindow(h, 9);
+        SetWindowPos(h, IntPtr.Zero, x + w / 8, y + hh / 8, w * 3 / 4, hh * 3 / 4, 0x0014);
+        ShowWindow(h, 3);
+    }
+}
+'@
+            return $true
+        } catch { Log "Vivaldi: Fensterhilfe nicht ladbar: $_"; return $false }
+    }
+    function Get-VivMon([string]$place) {
+        if ($place -eq 'deck') { return [DeckNative]::DeckMonitor([string]$script:Settings.monitor) }
+        foreach ($mo in [DeckNative]::Monitors()) { if ($mo.Primary) { return $mo } }
+        return $null
+    }
+    function Test-VivOn([IntPtr]$h, $mo) { $c = [DeckWin]::Center($h); return ($c[0] -ge $mo.X -and $c[0] -lt ($mo.X + $mo.W) -and $c[1] -ge $mo.Y -and $c[1] -lt ($mo.Y + $mo.H)) }
+    function Get-VivWins { $p = @(Get-Process vivaldi -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }); if (-not $p.Count) { return @() }; return @([DeckWin]::Windows([int[]]$p)) }
+    function Open-VivaldiOn([string]$place) {
+        if ($place -ne 'deck') { $place = 'main' }
+        $exe = Get-VivaldiExe; if (-not $exe) { Log 'Makro: Vivaldi nicht gefunden'; return }
+        if (-not (Use-DeckWin)) { Start-Process -FilePath $exe; return }
+        $mo = Get-VivMon $place; if (-not $mo) { Log "Vivaldi: kein Bildschirm fuer $place"; Start-Process -FilePath $exe; return }
+        $wins = @(Get-VivWins)
+        $here = @($wins | Where-Object { Test-VivOn $_ $mo })
+        if ($here.Count) {
+            $h = $here[0]; if ($place -eq 'deck') { [DeckWin]::MaxOn($h, $mo.X, $mo.Y, $mo.W, $mo.H) } else { try { [DeckCouch]::Restore($h) } catch { } }
+            try { [void][DeckCouch]::Front($h) } catch { }; Log "Vivaldi: vorhandenes Fenster ($place) nach vorn"; return
+        }
+        if ($place -eq 'main' -and $wins.Count) {   # nur ein Fenster auf dem Deck: zurueck auf den Hauptmonitor holen
+            $h = $wins[0]; [DeckWin]::MaxOn($h, $mo.X, $mo.Y, $mo.W, $mo.H); try { [void][DeckCouch]::Front($h) } catch { }; Log 'Vivaldi: Fenster vom Deck auf den Hauptmonitor geholt'; return
+        }
+        $before = @($wins | ForEach-Object { $_.ToInt64() })
+        Start-Process -FilePath $exe -ArgumentList '--new-window'
+        $t = New-Object Windows.Threading.DispatcherTimer; $t.Interval = [TimeSpan]::FromMilliseconds(200)
+        $t.Tag = @{ N = 0; Before = $before; Place = $place; H = [IntPtr]::Zero; At = 0 }
+        $t.add_Tick({ param($s2, $e2) $y = $s2.Tag; $y.N++
+            try {
+                $mm = Get-VivMon $y.Place
+                if ($y.H -eq [IntPtr]::Zero) {
+                    foreach ($w in @(Get-VivWins)) { if ($y.Before -notcontains $w.ToInt64()) { $y.H = $w; break } }
+                    if ($y.H -ne [IntPtr]::Zero -and $mm) { $y.At = $y.N; [DeckWin]::MaxOn($y.H, $mm.X, $mm.Y, $mm.W, $mm.H); try { [void][DeckCouch]::Front($y.H) } catch { }; Log "Vivaldi: neues Fenster ($($y.Place))" }
+                } elseif ($mm -and -not (Test-VivOn $y.H $mm)) { [DeckWin]::MaxOn($y.H, $mm.X, $mm.Y, $mm.W, $mm.H); Log 'Vivaldi: Fenster nachgesetzt' }
+            } catch { Log "Vivaldi platzieren: $_"; $s2.Stop(); return }
+            if ($y.N -ge 60 -or ($y.H -ne [IntPtr]::Zero -and $y.N -ge $y.At + 8)) { $s2.Stop(); if ($y.H -eq [IntPtr]::Zero) { Log 'Vivaldi: neues Fenster nicht gefunden' } }
+        })
+        $t.Start()
+    }
     function Open-Vivaldi([string]$url) {
         $exe = $null
         foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe') { try { $v = (Get-ItemProperty $k -ErrorAction Stop).'(default)'; if ($v -and (Test-Path $v)) { $exe = $v; break } } catch { try { [DeckErr]::L('Z588', $_) } catch {} } }
@@ -849,7 +937,7 @@ public static class DeckIconX2 {
         $script:HueSync.Done = $false; Log "Hue Sync: $($script:HueSync.Res) – $($script:HueSync.Log)"
         Send ([ordered]@{ type = 'huesync'; res = [string]$script:HueSync.Res; info = $(if ($script:HueSync.Res -eq 'err') { [string]$script:HueSync.Log } else { '' }) })
     }
-    function Invoke-Macro([string]$id) {
+    function Invoke-Macro([string]$id, [string]$place = '') {
         try {
             switch ($id) {
                 'shot' { [void][DeckNative]::SendCombo([int[]](0x5B, 0x10, 0x53)) }   # Snipping Tool: Win + Umschalt + S
@@ -869,6 +957,7 @@ public static class DeckIconX2 {
                     $hs = $null; foreach ($c in @((Join-Path $env:ProgramFiles 'Hue Sync\HueSync.exe'), (Join-Path ${env:ProgramFiles(x86)} 'Hue Sync\HueSync.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\Hue Sync\HueSync.exe'))) { if ($c -and (Test-Path $c)) { $hs = $c; break } }
                     if ($hs) { Start-Process -FilePath $hs } else { Log 'Makro: Hue Sync nicht gefunden' }
                 }
+                'vivaldi' { Open-VivaldiOn $place }
                 'vyt' { Open-Vivaldi 'https://www.youtube.com/' }
                 'vnexus' { Open-Vivaldi 'https://www.nexusmods.com/' }
                 'vamazon' { Open-Vivaldi 'https://www.amazon.de/' }
@@ -886,7 +975,7 @@ public static class DeckIconX2 {
                 }
                 'custom' { if ([string]$script:Settings.macroCustom) { Send-KeySpec ([string]$script:Settings.macroCustom) } else { Log 'Makro: macroCustom in deck.json ist leer' } }
             }
-            Log "Makro: $id"
+            Log ("Makro: $id" + $(if ($place) { " ($place)" } else { '' }))
         } catch { Log "Makro $id fehlgeschlagen: $_" }
     }
     $script:OsPage = ''
@@ -2271,7 +2360,7 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
                     if ($pg -eq 'media') { try { Send-Mixer } catch { try { [DeckErr]::L('Z1369', $_) } catch {} } }
                 }
             }
-            'macro' { Invoke-Macro ([string]$m.id) }
+            'macro' { Invoke-Macro ([string]$m.id) ([string]$m.place) }
             'timers' {   # Timer des Decks ablegen, damit sie einen Neustart ueberstehen
                 try {
                     $list = @($m.list | Where-Object { $_ -and $_.id } | Select-Object -First 20 | ForEach-Object { [ordered]@{ id = [int64]$_.id; label = ([string]$_.label).Substring(0, [math]::Min(40, ([string]$_.label).Length)); total = [int64]$_.total; end = [int64]$_.end; left = [int64]$_.left } })
