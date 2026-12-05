@@ -1020,8 +1020,8 @@ body.game-on .n-blob, body.game-on .n-hero, body.game-on .n-cov, body.game-on .n
 .cchead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .cchead > div b { font-size: 22px; font-weight: 700; display: block; } .cchead > div span { font-size: 14px; color: rgba(255,255,255,.6); }
 .ccgrid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 26px; }
-.ccgrid.c1 { grid-template-columns: 1fr; } .ccgrid.c2 { grid-template-columns: 1fr 1fr; } .ccgrid.c4 { grid-template-columns: 1.15fr 1fr 1fr 1fr; }
-.deckroot .cc.k1 { width: min(560px, calc(100% - 40px)); } .deckroot .cc.k2 { width: min(1060px, calc(100% - 40px)); } .deckroot .cc.k4 { width: min(1960px, calc(100% - 40px)); }
+.ccgrid.c1 { grid-template-columns: 1fr; } .ccgrid.c2 { grid-template-columns: 1fr 1.85fr; } .ccgrid.c4 { grid-template-columns: 1.1fr 1fr 1fr 1.85fr; }
+.deckroot .cc.k1 { width: min(940px, calc(100% - 40px)); } .deckroot .cc.k2 { width: min(1560px, calc(100% - 40px)); } .deckroot .cc.k3 { width: min(2040px, calc(100% - 40px)); } .deckroot .cc.k4 { width: min(2440px, calc(100% - 40px)); }
 .deckroot .cc .lab.ccnh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .deckroot .cc .ccclr { font: inherit; font-size: 14px; letter-spacing: .04em; text-transform: none; font-weight: 600; color: rgba(255,255,255,.85); padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); cursor: pointer; }
 .deckroot .cc .ccclr:active { background: rgba(255,255,255,.16); }
@@ -1108,6 +1108,15 @@ body.game-on .n-blob, body.game-on .n-hero, body.game-on .n-cov, body.game-on .n
 .ccbri input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; touch-action: none; }
 .ccbri.off { opacity: .5; }
 /* ===== Timer ===== */
+/* deckos-208: Audio-Ausgabe unter den Schnellschaltern – Monitor (PG27UCDM) / Kopfhörer (GameBuds), Glas-Pille gleitet zum aktiven Gerät */
+.ccaud { position: relative; margin-top: 12px; height: 60px; border-radius: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.06); }
+.ccaud > i { position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 6px); border-radius: 16px; background: #F2F2F6; opacity: 0; pointer-events: none; transition: transform .42s cubic-bezier(.3,1.25,.5,1), opacity .2s; }
+.ccaud.l > i { opacity: 1; } .ccaud.r > i { opacity: 1; transform: translateX(calc(100% + 4px)); }
+.ccas { position: relative; z-index: 1; display: flex !important; align-items: center; gap: 10px; min-width: 0; padding: 0 12px !important; border-radius: 16px; background: none !important; border: 0 !important; color: #fff; text-align: left; transition: color .3s; }
+.ccas svg { flex: none; } .ccas > span { display: flex; flex-direction: column; min-width: 0; }
+.ccas b { font-size: 15px; font-weight: 600; } .ccas em { font-style: normal; font-size: 13px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .3s; }
+.ccas.on { color: #111; } .ccas.on em { color: rgba(0,0,0,.55); }
+.ccas:disabled { opacity: .4; }
 .cctm { width: 100%; margin-top: 12px; height: 56px; border-radius: 20px; display: flex !important; align-items: center; gap: 10px; padding: 0 18px !important; color: #fff; background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.06) !important; }
 .cctm b { font-size: 15px; font-weight: 600; flex: 1; text-align: left; } .cctm em { font-style: normal; font-weight: 700; color: #FFB547; font-variant-numeric: tabular-nums; }
 .ccback { width: 40px; height: 40px; border-radius: 50%; display: inline-grid !important; place-items: center; padding: 0 !important; margin-right: 10px; vertical-align: middle; color: #fff; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; }
@@ -1630,6 +1639,27 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
 .n-mNow.n-idle .n-artb::before { content: ""; position: absolute; inset: 0; margin: auto; width: 34%; height: 34%; background: rgba(255,255,255,.22); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E") center/contain no-repeat; }
 .n-mNow.n-idle canvas { opacity: .25; }
 .kv-sv.kv-ap { background: none !important; box-shadow: none; } .kv-sv.kv-ap img { padding: 0; border-radius: inherit; }
+
+/* ===== deckos-209: Kontrollzentrum breiter + flacher, leicht aufgehübscht ===== */
+.deckroot .cc:not(.tmcc) { max-height: calc(100% - 84px); overflow-y: auto; scrollbar-width: none; padding: 20px 26px 24px; }
+.deckroot .cc::-webkit-scrollbar { display: none; }
+.ccgrid { grid-template-columns: 1.1fr 1fr 1.85fr; gap: 0; }
+.ccgrid > .cccol { min-width: 0; padding: 0 26px; }
+.ccgrid > .cccol:first-child { padding-left: 0; } .ccgrid > .cccol:last-child { padding-right: 0; }
+.ccgrid > .cccol + .cccol { border-left: 1px solid rgba(255,255,255,.07); }
+.cc:not(.tmcc) .cchead { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.cchead > div b { letter-spacing: -.01em; }
+.deckroot .cc .ccgear { width: 44px; height: 44px; color: var(--sub, #A3A3AD); background: rgba(255,255,255,.04) !important; transition: transform .5s cubic-bezier(.3,1.3,.5,1), color .2s; }
+.deckroot .cc .ccgear:hover { color: #fff; } .deckroot .cc .ccgear:active { transform: rotate(60deg) scale(.94); }
+.deckroot .cc .lab { font-size: 13px; margin-bottom: 12px; }
+.ccqs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+.ccsl { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-width: 0; }
+.ccsl > .ccaud, .ccsl > .ccbri, .ccsl > .cctm { margin-top: 0; flex: 1 1 0; height: auto; min-height: 56px; max-height: 66px; }
+.ccb { height: 104px; transition: transform .18s ease, background-color .25s, border-color .25s; }
+.ccb:active, .cctm:active, .ccrow:active { transform: scale(.97); }
+.ccb svg { box-sizing: content-box; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.08); transition: background-color .25s; }
+.ccb.on svg { background: rgba(0,0,0,.07); } .ccb.red svg { background: rgba(255,255,255,.2); }
+.cctm { transition: transform .18s ease; }
 </style>
 </head><body>
 <div class="screen deckroot" id="screen"></div>
@@ -3308,13 +3338,15 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
     root.querySelectorAll(".tmrow").forEach(function (row) { var tt = tmFind(+row.getAttribute("data-tmid")); if (tt) row.querySelector(".tmbig").textContent = tmFmt(tmLeft(tt)); });
     if (st.tmAlarm) { var sc = root.querySelector(".tmsince"); if (sc) { var ago = Math.floor((Date.now() - st.tmAlarm.at) / 1000); sc.textContent = ago < 3 ? "gerade eben" : "seit " + tmFmt(ago * 1000); } }
   }, 250);
+  // deckos-208: Audio-Ausgabe ohne Neuzeichnen umstellen, damit die Pille sichtbar gleitet
+  function audApply() { var el = scr().querySelector(".ccaud"), a = st.aud || {}; if (!el) return false; el.classList.toggle("l", a.cur === "a"); el.classList.toggle("r", a.cur === "b"); el.querySelectorAll("[data-aud]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aud") === a.cur); }); return true; }
   function ccHTML() {
     if (st.ccView === "timer") { var fr0 = st.ccFresh ? " fresh" : ""; st.ccFresh = false; return '<div class="ccbg' + fr0 + '" data-ccclose="1"></div><div class="cc tmcc' + fr0 + '">' + tmViewHTML() + "</div>"; }
     var v = st.voice || {}, m = st.media || {}, wa = st.wa ? st.wa.n : 0, cl = st.cl ? st.cl.n : 0, d = new Date();
     var row = function (key, name, n, attr, col, path) { return '<button type="button" class="ccrow" ' + attr + '><span class="ccico" style="--c:' + col + '">' + (appImg(key) || sv(path, 20)) + '</span><span class="cct"><b>' + name + "</b><span>" + (n ? n + (n === 1 ? " neue Mitteilung" : " neue Mitteilungen") : "Nichts Neues") + "</span></span>" + (n ? '<em class="ccn" style="background:' + col + '">' + n + "</em>" : "") + "</button>"; };
     var fr = st.ccFresh ? " fresh" : "", hid = ""; st.ccFresh = false;   // Einblenden nur beim Öffnen, nicht bei jedem Neuzeichnen
     var o = '<div class="ccbg' + fr + '" data-ccclose="1"' + hid + '></div><div class="cc' + fr + '"' + hid + '>' +
-      '<div class="cchead"><div><b>Kontrollzentrum</b><span>' + WDN[d.getDay()] + ", " + d.getDate() + ". " + MON[d.getMonth()] + '</span></div></div>' +
+      '<div class="cchead"><div><b>Kontrollzentrum</b><span>' + WDN[d.getDay()] + ", " + d.getDate() + ". " + MON[d.getMonth()] + '</span></div><button type="button" class="ccic ccgear" data-ccgear="1" aria-label="Einstellungen">' + sv(P_GEAR, 22) + '</button></div>' +
       '';
     var lg = (st.islandLog || []).slice(0, 3), hasN = wa || cl || lg.length;   // Mitteilungen nur, wenn wirklich etwas da ist
     var dev = devRowsHTML(), cols = 1 + (hasN ? 1 : 0) + (m.title ? 1 : 0) + (dev ? 1 : 0);
@@ -3329,16 +3361,18 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
       (m.title ? '<div class="ccmed" data-ccmed="1"><span class="ccart" style="' + (m.art ? "background-image:url('" + m.art + "')" : "") + '"></span><div class="cct"><b>' + esc(m.title) + "</b><span>" + esc(m.artist || m.app || "") + '</span></div></div><div class="ccmb"><button type="button" class="osrb" data-media="prev" aria-label="Zurück">' + sv("M6 5v14M18 5L8 12l10 7z", 18, true) + '</button><button type="button" class="osrb on" data-media="toggle" aria-label="Wiedergabe">' + sv(m.playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z", 18, true) + '</button><button type="button" class="osrb" data-media="next" aria-label="Weiter">' + sv("M18 5v14M6 5l10 7-10 7z", 18, true) + "</button></div>"
         : "") + "</div>";
     if (dev) o += '<div class="cccol ccdev"><div class="lab">Akkus</div>' + dev + "</div>";
-    o += '<div class="cccol"><div class="lab">Schnellschalter</div><div class="ccsw">' +
+    o += '<div class="cccol ccqcol"><div class="lab">Schnellschalter</div><div class="ccqs"><div class="ccsw">' +
       '<button type="button" class="ccb' + (v.mic ? " red" : "") + '" data-voice="mic">' + sv(P_MIC, 22, true) + "<b>Mikro</b><span>" + (v.mic ? "stumm" : "an") + "</span></button>" +
       '<button type="button" class="ccb' + (v.deaf ? " red" : "") + '" data-voice="deaf">' + sv(P_HEAD, 22, true) + "<b>Ton</b><span>" + (v.deaf ? "aus" : "an") + "</span></button>" +
       '<button type="button" class="ccb' + (st.touchOnly ? " on" : "") + '" data-set="touchOnly|' + (!st.touchOnly) + '">' + sv("M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.5a1.5 1.5 0 0 1 2.5-1.7L9 16", 22) + "<b>Nur Touch</b><span>" + (st.touchOnly ? "an" : "aus") + "</span></button>" +
       '<button type="button" class="ccb' + (st.discordSplit ? " on" : "") + '" data-set="discordSplit|' + (!st.discordSplit) + '">' + sv("M3 5h18v14H3zM13 5v14", 22) + "<b>Discord</b><span>" + (st.discordSplit ? "angedockt" : "frei") + "</span></button>" +
-      "</div>" + (function () { var b = st.bright, ok = b != null && b >= 0;
+      "</div><div class=\"ccsl\">" + (function () { var a = st.aud; if (!a || (!a.a && !a.b)) return "";   /* deckos-208: Audio-Ausgabe umschalten */
+        var seg = function (k, ttl, sub, ic) { return '<button type="button" class="ccas' + (a.cur === k ? " on" : "") + '" data-aud="' + k + '"' + (a[k] ? "" : " disabled") + ">" + ic + "<span><b>" + ttl + "</b><em>" + (a[k] ? sub : "nicht verbunden") + "</em></span></button>"; };
+        var nm = function (s, f) { s = String(s || ""); var x = /^(.*?)\s*\((.+)\)\s*$/.exec(s); if (x) s = /^(lautsprecher|kopfh[öo]rer|speakers?|headphones?|headset)$/i.test(x[1]) ? x[2] : x[1]; return esc(s) || f; };   /* deckos-209: echte Gerätenamen statt fester Beschriftung */
+        return '<div class="ccaud' + (a.cur === "a" ? " l" : a.cur === "b" ? " r" : "") + '"><i></i>' + seg("a", "Monitor", nm(a.an, "PG27UCDM"), sv("M3 5h18v11H3zM8 20h8M12 16v4", 20)) + seg("b", "Kopfhörer", nm(a.bn, "GameBuds"), sv(P_HEAD, 20, true)) + "</div>"; })() + (function () { var b = st.bright, ok = b != null && b >= 0;
         return '<div class="ccbri' + (ok ? "" : " off") + '"><i style="width:' + (ok ? b : 0) + '%"></i>' + sv("M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", 20) + '<b>Edge-Helligkeit</b><em>' + (ok ? b + " %" : (b == null ? "wird geprüft" : "nicht steuerbar")) + '</em><input type="range" min="0" max="100" value="' + (ok ? b : 0) + '" data-ccbri="1"' + (ok ? "" : " disabled") + ' aria-label="Edge-Helligkeit"></div>'; })() +
       (function () { var t = tmNext(); return '<button type="button" class="cctm" data-tm="open">' + sv(P_CLOCK, 20) + "<b>Timer</b><em>" + (t ? (st.timers.length > 1 ? st.timers.length + " laufen · " : "") + tmFmt(tmLeft(t)) : "Starten") + "</em></button>"; })() +
-      "</div></div>" +
-      '<div class="ccfoot"><button type="button" class="ccic" data-ccgear="1" aria-label="Einstellungen">' + sv(P_GEAR, 22) + "</button></div></div>";
+      "</div></div></div></div></div>";   /* deckos-209: Schnellschalter zweispaltig, Zahnrad in der Kopfzeile */
     return o;
   }
   function eqBars(play) { return '<span class="ieq' + (play ? " on" : "") + '"><i></i><i></i><i></i></span>'; }
@@ -4097,6 +4131,7 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
     var mfr = e.target.closest("[data-mfront]"); if (mfr && KINO.isOpen()) { KINO.panel(mfr); return; }   // deckos-203: Stream laeuft -> Tipp aufs Bild oeffnet die Kino-Steuerung
     if (mfr) { if ((st.media || {}).title) { send({ type: "mediafront" }); if (!noMotion()) mfr.animate([{ scale: "1" }, { scale: ".96", offset: .3 }, { scale: "1" }], { duration: 380, easing: "ease-out" }); } return; }   // Cover: App nach vorn (deckos-186)
     var mb = e.target.closest("[data-media]"); if (mb) { var mcmd = mb.getAttribute("data-media"); if (mcmd === "next" || mcmd === "prev") { st.medDir = mcmd === "prev" ? -1 : 1; st.medDirAt = Date.now(); } send({ type: "media", cmd: mcmd }); return; }
+    var aub = e.target.closest("[data-aud]"); if (aub) { var ak = aub.getAttribute("data-aud"); if (st.aud && st.aud[ak] && st.aud.cur !== ak) { st.aud.cur = ak; audApply(); send({ type: "audioout", to: ak }); } return; }   // deckos-208
     var vb = e.target.closest("[data-voice]"); if (vb) { var w = vb.getAttribute("data-voice"); st.voice[w] = !st.voice[w]; send({ type: "voice", which: w }); applyMutes(); voiceToast(w);  return; }
     if (e.target.closest("[data-calnow]")) { calShift(0); return; }
     var lc = e.target.closest("[data-liveclose]"); if (lc && !e.target.closest(".livecard")) { st.liveCard = null; render(); return; }
@@ -4604,7 +4639,7 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
     else if (m.type === "steamkey") { st.steamKeySet = !!m.set; if (st.menu) render(); toast(m.set ? "Gespeichert" : "Entfernt", m.set ? null : "#8C8C96", "app:steam|M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 1 15 7z", "Steam-Schlüssel"); }
     else if (m.type === "mutes") { if (st.voice.mic !== !!m.mic || st.voice.deaf !== !!m.deaf) { st.voice.mic = !!m.mic; st.voice.deaf = !!m.deaf; applyMutes();  } }
     else if (m.type === "vol") { volOsd(m); }
-    else if (m.type === "devbat") { st.devbat = (m.devices || []).filter(function (d) { return d && d.pct >= 0; }); st.devbat.forEach(function (d) { batWarn(d.src + ":" + d.name, d.kind, d.name, d.pct, d.charging); }); if (osIs("sys")) osRerender(); }
+    else if (m.type === "devbat") { st.devbat = (m.devices || []).filter(function (d) { return d && d.pct >= 0; }); st.devbat.forEach(function (d) { batWarn(d.src + ":" + d.name, d.kind, d.name, d.pct, d.charging); }); if (osIs("sys")) osRerender(); else if (st.cc && !ccDrag && st.ccView !== "timer") render(); }
     else if (m.type === "homephoto") { st.homePhoto = m.url || ""; if (osIs("home") || st.menu) render(); if (m.url && st.menu) toast("Gesetzt", null, "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4", "Foto auf Home"); }
     else if (m.type === "cal") { st.cal = m; calRecalc(); osRerender(); bdayCheck(); }
     else if (m.type === "timers") { if (Array.isArray(m.list)) { st.timers = m.list.filter(function (t) { return t && t.id && t.total > 0; }); try { localStorage.setItem("deckTimers", JSON.stringify(st.timers)); } catch (e) {} islandUpdate(); } }
@@ -4631,6 +4666,7 @@ body.sum-on .nxpage, body.sum-on .osdock { filter: blur(10px) brightness(.8); }
     else if (m.type === "kino") { KINO.data(m); }
     else if (m.type === "pad") { onPad(String(m.btn || "")); }
     else if (m.type === "bright") { st.bright = m.value; if (st.cc && !ccDrag) render(); }
+    else if (m.type === "audioout") { var o0 = st.aud, sh = function (x) { return x ? (x.a ? 1 : 0) + (x.b ? 2 : 0) : -1; }, same = sh(o0) === sh(m); st.aud = m; if (st.cc && !ccDrag && !(same && audApply())) render(); }   // deckos-208
     else if (m.type === "hotkey") {
       var map = { s: "mode", a: "share", d: "dcpos", f: "form", v: "style", t: "dtheme" };
       if (map[m.key]) cycle(map[m.key]);

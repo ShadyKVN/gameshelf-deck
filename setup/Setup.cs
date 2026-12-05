@@ -19,7 +19,7 @@ using Microsoft.Win32;
 static class App
 {
     public const string Name = "GameShelf Deck";
-    public const string Version = "deckos-207";
+    public const string Version = "deckos-209";
     public const string UninstKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\GameShelfDeck";
     public const string UrlWebView2 = "https://developer.microsoft.com/microsoft-edge/webview2/";
     public const string UrlAfterburner = "https://www.msi.com/Landing/afterburner/graphics-cards";

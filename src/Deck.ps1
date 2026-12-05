@@ -68,7 +68,7 @@ if (-not $own) {
     if (-not $own) { Log 'Alte Instanz reagiert nicht - Start abgebrochen.'; exit }
 }
 [void]$script:QuitEvent.Reset()
-$script:Version = 'deckos-207'
+$script:Version = 'deckos-209'
 Log '--- Start'
 Log "Version $($script:Version)"
 
@@ -1073,6 +1073,89 @@ public static class DeckWin {
             if (Test-Path $np) { Set-ItemProperty -Path $np -Name Value -Value $prev }
         }
         Log ("Kamera-Zugriff: " + $(if ($allow) { 'erlaubt' } else { 'gesperrt' }))
+    }
+    # deckos-208: Audio-Ausgabe im Kontrollzentrum (PG27UCDM <-> Arctis GameBuds) - Windows-Standardgeraet fuer alle Rollen
+    function Use-DeckAudio {
+        if ('DeckAudio' -as [type]) { return $true }
+        try {
+            Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class DeckAudio {
+    [StructLayout(LayoutKind.Sequential)] struct PK { public Guid fmt; public int pid; }
+    [StructLayout(LayoutKind.Sequential)] struct PV { public ushort vt; public ushort r1, r2, r3; public IntPtr p; public IntPtr p2; }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IEnum { [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IColl c); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDev d); }
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IColl { [PreserveSig] int GetCount(out uint n); [PreserveSig] int Item(uint i, out IDev d); }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDev { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, out IntPtr o); [PreserveSig] int OpenPropertyStore(int acc, out IProps ps); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); [PreserveSig] int GetState(out int st); }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IProps { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetAt(int i, out PK k); [PreserveSig] int GetValue(ref PK k, out PV v); }
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicy {
+        [PreserveSig] int GetMixFormat(IntPtr a, IntPtr b); [PreserveSig] int GetDeviceFormat(IntPtr a, int b, IntPtr c); [PreserveSig] int ResetDeviceFormat(IntPtr a);
+        [PreserveSig] int SetDeviceFormat(IntPtr a, IntPtr b, IntPtr c); [PreserveSig] int GetProcessingPeriod(IntPtr a, int b, IntPtr c, IntPtr d); [PreserveSig] int SetProcessingPeriod(IntPtr a, IntPtr b);
+        [PreserveSig] int GetShareMode(IntPtr a, IntPtr b); [PreserveSig] int SetShareMode(IntPtr a, IntPtr b); [PreserveSig] int GetPropertyValue(IntPtr a, IntPtr b, IntPtr c); [PreserveSig] int SetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+    }
+    // deckos-209: COM-Objekte ueber die CLSID erzeugen statt ueber [ComImport]-Klassen – DeckNative haelt dasselbe Enumerator-Objekt
+    // schon als eigenen Typ, der Klassen-Cast schlug deshalb fehl ("MMDeviceEnumeratorCo -> EnumCo"). Schnittstellen-Casts gehen immer.
+    static object Co(string clsid) { return Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid(clsid))); }
+    const string ENUM = "BCDE0395-E52F-467C-8E3D-C4579291692E", POLICY = "870AF99C-171D-4F9E-AF0D-E63DF40C2BC9";
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PV v);
+    static string Name(IDev d) {
+        IProps ps; if (d.OpenPropertyStore(0, out ps) != 0 || ps == null) return "";
+        var k = new PK { fmt = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), pid = 14 }; PV v;
+        if (ps.GetValue(ref k, out v) != 0) return "";
+        string s = v.vt == 31 && v.p != IntPtr.Zero ? Marshal.PtrToStringUni(v.p) : "";
+        PropVariantClear(ref v); return s ?? "";
+    }
+    // aktive Ausgabegeraete als "id<TAB>Name"
+    public static string[] List() {
+        var l = new List<string>();
+        var en = (IEnum)Co(ENUM); IColl c; if (en.EnumAudioEndpoints(0, 1, out c) != 0 || c == null) return l.ToArray();
+        uint n; c.GetCount(out n);
+        for (uint i = 0; i < n; i++) { IDev d; if (c.Item(i, out d) != 0 || d == null) continue; string id; if (d.GetId(out id) != 0) continue; l.Add(id + "\t" + Name(d)); }
+        return l.ToArray();
+    }
+    public static string DefaultId() {
+        var en = (IEnum)Co(ENUM); IDev d; if (en.GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return "";
+        string id; return d.GetId(out id) == 0 ? id : "";
+    }
+    // Standardgeraet fuer Konsole, Multimedia und Kommunikation setzen; Rueckgabe HRESULT der letzten Rolle (0 = ok)
+    public static int Set(string id) {
+        var pc = (IPolicy)Co(POLICY); int hr = 0;
+        for (int r = 0; r <= 2; r++) { int h = pc.SetDefaultEndpoint(id, r); if (h != 0) hr = h; }
+        return hr;
+    }
+}
+'@
+            return $true
+        } catch { Log "Audio-Ausgabe: Hilfsklasse nicht ladbar: $_"; return $false }
+    }
+    # Zwei Ziele: A = Monitor (Standard 'PG27'), B = Kopfhoerer (Standard 'GameBuds'); Sonar-Kanaele und Chat-Ausgaben nur als Notnagel
+    function Get-AudioTargets {
+        $pa = [string]$script:Settings.audioA; if (-not $pa) { $pa = 'PG27' }
+        $pb = [string]$script:Settings.audioB; if (-not $pb) { $pb = 'GameBuds' }
+        $devs = @(); foreach ($l in [DeckAudio]::List()) { $x = $l -split "`t", 2; if ($x.Count -eq 2) { $devs += [pscustomobject]@{ id = $x[0]; name = $x[1] } } }
+        if (-not $script:AudLogged) { $script:AudLogged = $true; Log ("Audio-Ausgaben: " + (($devs | ForEach-Object { $_.name }) -join ' | ')) }
+        $pick = { param($pat) $c = @($devs | Where-Object { $_.name -like "*$pat*" -and $_.name -notmatch 'Sonar' }); $g = @($c | Where-Object { $_.name -notmatch 'Chat' }); if ($g.Count) { $g[0] } elseif ($c.Count) { $c[0] } else { $null } }
+        return @{ a = (& $pick $pa); b = (& $pick $pb) }
+    }
+    function Send-Audio {
+        if (-not (Use-DeckAudio)) { return }
+        $t = Get-AudioTargets; $cur = ''; $def = [DeckAudio]::DefaultId()
+        if ($t.a -and $t.a.id -eq $def) { $cur = 'a' } elseif ($t.b -and $t.b.id -eq $def) { $cur = 'b' }
+        Send ([ordered]@{ type = 'audioout'; cur = $cur; a = [bool]$t.a; b = [bool]$t.b; an = $(if ($t.a) { [string]$t.a.name } else { '' }); bn = $(if ($t.b) { [string]$t.b.name } else { '' }) })
+    }
+    function Set-AudioOut($to) {
+        if (-not (Use-DeckAudio)) { return }
+        $t = Get-AudioTargets; $d = $(if ($to -eq 'a') { $t.a } elseif ($to -eq 'b') { $t.b } else { $null })
+        if (-not $d) { Log "Audio-Ausgabe: Ziel '$to' nicht gefunden"; return }
+        $hr = [DeckAudio]::Set([string]$d.id)
+        Log ("Audio-Ausgabe -> {0} (hr {1})" -f $d.name, $hr)
+        try { [DeckNative]::VolumeReset() } catch { }
+        $script:LastMutes = ''; try { Send-Mutes } catch { }
     }
     function Send-Bright {
         $v = -1
@@ -2265,7 +2348,7 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
     $script:HudVisible = $false
     function On-Message($m) {
         switch ([string]$m.type) {
-            'ready' { $script:Ready = $true; Send-Init; $script:LastMutes = ''; Send-Mutes; $script:LastCam = ''; try { Restore-Cam } catch { try { [DeckErr]::L('Z1317a', $_) } catch {} }; try { Send-Cam } catch { try { [DeckErr]::L('Z1317b', $_) } catch {} }; $script:LastBat = ''; try { Send-PadBat } catch { try { [DeckErr]::L('Z1317c', $_) } catch {} }; try { Send-FpsTarget -Force } catch { try { [DeckErr]::L('Z1317d', $_) } catch {} }; $script:WaLast = -1; if ($script:Cal.At) { Send-Cal } else { Start-CalFetch }; Send-HomePhoto; try { if ($script:UpdJustFrom) { Send-UpdState 'done' $script:UpdJustFrom; $script:UpdJustFrom = '' } elseif ($script:UpdAvail) { Send-UpdState 'avail' } else { Send-UpdState 'idle' } } catch { }; try { Send-FchProfiles } catch { Log "Fritchii-Profile senden: $_" }; $script:DevBatStamp = -1; $script:FrLastMsg = ''; Send-Friends; if ($script:AppIcons.Map.Count) { Send-AppIcons } else { Start-AppIcons }
+            'ready' { $script:Ready = $true; Send-Init; $script:LastMutes = ''; Send-Mutes; try { Send-Audio } catch { Log "Audio-Ausgabe: $_" }; $script:LastCam = ''; try { Restore-Cam } catch { try { [DeckErr]::L('Z1317a', $_) } catch {} }; try { Send-Cam } catch { try { [DeckErr]::L('Z1317b', $_) } catch {} }; $script:LastBat = ''; try { Send-PadBat } catch { try { [DeckErr]::L('Z1317c', $_) } catch {} }; try { Send-FpsTarget -Force } catch { try { [DeckErr]::L('Z1317d', $_) } catch {} }; $script:WaLast = -1; if ($script:Cal.At) { Send-Cal } else { Start-CalFetch }; Send-HomePhoto; try { if ($script:UpdJustFrom) { Send-UpdState 'done' $script:UpdJustFrom; $script:UpdJustFrom = '' } elseif ($script:UpdAvail) { Send-UpdState 'avail' } else { Send-UpdState 'idle' } } catch { }; try { Send-FchProfiles } catch { Log "Fritchii-Profile senden: $_" }; $script:DevBatStamp = -1; $script:FrLastMsg = ''; Send-Friends; if ($script:AppIcons.Map.Count) { Send-AppIcons } else { Start-AppIcons }
                 try { $tf = Join-Path $script:UserDir 'timers.json'; if (Test-Path $tf) { $tl = @(ConvertFrom-Json ([IO.File]::ReadAllText($tf)) | ForEach-Object { $_ }); Send ([ordered]@{ type = 'timers'; list = @($tl) }) } } catch { Log "Timer laden: $_" } }
             'launch' {
                 if ([string]$m.src -eq 'pad' -and ($script:PadLocked -or $script:Running)) { Log "Controller-Start abgelehnt (Spiel/Vollbild aktiv): $([string]$m.id)" }
@@ -2357,10 +2440,12 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
                     $script:OsPage = $pg; $script:Hue.Active = ($pg -eq 'hue'); $script:LastMediaKey = ''
                     if ($pg -eq 'hue') { Start-HueWorker }
                     if ($pg -eq 'sys' -or $pg -eq 'cc') { Send-Bright }   # Kontrollzentrum zeigt die Edge-Helligkeit
+                    if ($pg -eq 'cc') { try { Send-Audio } catch { Log "Audio-Ausgabe: $_" } }   # deckos-208: und die aktive Audio-Ausgabe
                     if ($pg -eq 'media') { try { Send-Mixer } catch { try { [DeckErr]::L('Z1369', $_) } catch {} } }
                 }
             }
             'macro' { Invoke-Macro ([string]$m.id) ([string]$m.place) }
+            'audioout' { try { Set-AudioOut ([string]$m.to) } catch { Log "Audio-Ausgabe: $_" }; try { Send-Audio } catch { Log "Audio-Ausgabe: $_" } }
             'timers' {   # Timer des Decks ablegen, damit sie einen Neustart ueberstehen
                 try {
                     $list = @($m.list | Where-Object { $_ -and $_.id } | Select-Object -First 20 | ForEach-Object { [ordered]@{ id = [int64]$_.id; label = ([string]$_.label).Substring(0, [math]::Min(40, ([string]$_.label).Length)); total = [int64]$_.total; end = [int64]$_.end; left = [int64]$_.left } })
