@@ -68,7 +68,7 @@ if (-not $own) {
     if (-not $own) { Log 'Alte Instanz reagiert nicht - Start abgebrochen.'; exit }
 }
 [void]$script:QuitEvent.Reset()
-$script:Version = 'deckos-209'
+$script:Version = 'deckos-210'
 Log '--- Start'
 Log "Version $($script:Version)"
 
@@ -266,7 +266,7 @@ public static class DeckIdle {
     # dcposP/shareP gelten hochkant (Discord oben/unten), dcposL/shareL quer (Discord links/rechts, z. B. Xeneon Edge).
     $script:Settings = [ordered]@{ form = 'reel'; style = 'glas'; dtheme = 'dark'; dcposP = 'a'; shareP = 0.6; dcposL = 'b'; shareL = 0.5
         mode = 'auto'; monitor = ''; vramGB = 0; discordSplit = $true; autostart = $true
-        modMusic = $true; modVoice = $true; modMixer = $true; modStats = $true; modHue = $true; hudArt = $true; touchOnly = $false; idleOn = $true; idleMin = 5; idleGlow = '#6D28D9'; idleLab = 'accent'; ui = 'os'; macroCustom = ''; hueIp = ''; hueUser = ''; flashSel = ''
+        modMusic = $true; modVoice = $true; modMixer = $true; modStats = $true; modHue = $true; perfDock = $true; modMacros = $true; homeSt = 'ambient'; hudArt = $true; touchOnly = $false; idleOn = $true; idleMin = 5; idleGlow = '#6D28D9'; idleLab = 'accent'; ui = 'os'; macroCustom = ''; hueIp = ''; hueUser = ''; flashSel = ''
         bg = 'deck'; blur = 'light'; tint = 'mid'; tone = 'system'; accentSel = 'accent'
         voiceMicKeys = 'Ctrl+Shift+F9'; voiceDeafKeys = 'Ctrl+Shift+F10' }
     foreach ($sf in @($script:SettingsFile, ($script:SettingsFile + '.bak'))) {   # ist deck.json beschaedigt, gilt die letzte gute Fassung (deckos-178)
@@ -479,6 +479,7 @@ public static class DeckIdle {
     # ------------------------------------------------------------ DeckOS: Philips Hue direkt ueber die Bridge (eigener Runspace)
     $script:Hue = [hashtable]::Synchronized(@{ Stop = $false; Active = $false; Ip = [string]$script:Settings.hueIp; User = [string]$script:Settings.hueUser; Out = ''; Stamp = 0; Save = $false; Log = '' })
     $script:HueCmds = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
+    $script:HueCc = $false
     $script:HuePs = $null; $script:HueStamp = 0
     function Start-HueWorker {
         if ($script:HuePs) { return }
@@ -2424,9 +2425,9 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
                 $port = (-not $script:Mon) -or ($script:Mon.H -ge $script:Mon.W)
                 if ($k -eq 'dcpos') { $k = $(if ($port) { 'dcposP' } else { 'dcposL' }) }
                 if ($k -eq 'share') { $k = $(if ($port) { 'shareP' } else { 'shareL' }) }
-                if (@('updateCheck', 'form', 'style', 'dtheme', 'dcposP', 'dcposL', 'shareP', 'shareL', 'mode', 'discordSplit', 'autostart', 'modMusic', 'modVoice', 'modMixer', 'modStats', 'modHue', 'hudArt', 'touchOnly', 'ui', 'flashSel', 'accentSel', 'bg', 'blur', 'tint', 'tone', 'wxName', 'wxLat', 'wxLon', 'clockStyle', 'agendaMode', 'photoCrop', 'fsVol', 'fsPad', 'fsBat', 'fsWa', 'fsAch', 'fsOk', 'fsFr', 'fsHeat', 'fsMus', 'fsDl', 'fsCl', 'photoOn', 'idleOn', 'idleMin', 'idleGlow', 'idleLab') -contains $k) {
+                if (@('updateCheck', 'form', 'style', 'dtheme', 'dcposP', 'dcposL', 'shareP', 'shareL', 'mode', 'discordSplit', 'autostart', 'modMusic', 'modVoice', 'modMixer', 'modStats', 'modHue', 'perfDock', 'modMacros', 'homeSt', 'hudArt', 'touchOnly', 'ui', 'flashSel', 'accentSel', 'bg', 'blur', 'tint', 'tone', 'wxName', 'wxLat', 'wxLon', 'clockStyle', 'agendaMode', 'photoCrop', 'fsVol', 'fsPad', 'fsBat', 'fsWa', 'fsAch', 'fsOk', 'fsFr', 'fsHeat', 'fsMus', 'fsDl', 'fsCl', 'photoOn', 'idleOn', 'idleMin', 'idleGlow', 'idleLab') -contains $k) {
                     $v = $m.value
-                    if ($k -like 'share*') { $v = [double]$v } elseif ($k -match '^(updateCheck|discordSplit|autostart|modMusic|modVoice|modMixer|modStats|modHue|hudArt|touchOnly|fsVol|fsPad|fsBat|fsWa|fsAch|fsOk|fsFr|fsHeat|fsMus|fsDl|fsCl|photoOn|idleOn)$') { $v = [bool]$v } elseif ($k -eq 'idleMin') { $v = [double]$v } else { $v = [string]$v }
+                    if ($k -like 'share*') { $v = [double]$v } elseif ($k -match '^(updateCheck|discordSplit|autostart|modMusic|modVoice|modMixer|modStats|modHue|perfDock|modMacros|hudArt|touchOnly|fsVol|fsPad|fsBat|fsWa|fsAch|fsOk|fsFr|fsHeat|fsMus|fsDl|fsCl|photoOn|idleOn)$') { $v = [bool]$v } elseif ($k -eq 'idleMin') { $v = [double]$v } else { $v = [string]$v }
                     $script:Settings[$k] = $v; Save-Settings
                     if ($k -eq 'autostart') { Set-Autostart $v }
                     if ($k -eq 'bg' -or $k -eq 'blur') { Set-Backdrop }
@@ -2437,7 +2438,7 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
                 if ([bool]$m.hud -ne $script:HudVisible) { Log ("HUD sichtbar: {0}" -f [bool]$m.hud) }; $script:HudVisible = [bool]$m.hud
                 $pg = [string]$m.page
                 if ($pg -ne $script:OsPage) {
-                    $script:OsPage = $pg; $script:Hue.Active = ($pg -eq 'hue'); $script:LastMediaKey = ''
+                    $script:OsPage = $pg; $script:Hue.Active = (($pg -eq 'hue') -or $script:HueCc); $script:LastMediaKey = ''
                     if ($pg -eq 'hue') { Start-HueWorker }
                     if ($pg -eq 'sys' -or $pg -eq 'cc') { Send-Bright }   # Kontrollzentrum zeigt die Edge-Helligkeit
                     if ($pg -eq 'cc') { try { Send-Audio } catch { Log "Audio-Ausgabe: $_" } }   # deckos-208: und die aktive Audio-Ausgabe
@@ -2481,7 +2482,7 @@ a($("#ln"),[{transform:"scaleX(1)",opacity:0},{transform:"scaleX(1)",opacity:0,o
                 $script:Typing = [bool]$m.on
                 if ($script:Typing) { try { [void][DeckNative]::FocusGuard($script:Hwnd, $false); $script:Win.Activate() } catch { try { [DeckErr]::L('Z1401', $_) } catch {} } }
             }
-            'hue' { Start-HueWorker; $script:Hue.Active = ($script:OsPage -eq 'hue'); $script:HueCmds.Enqueue(($m | ConvertTo-Json -Compress -Depth 5)) }
+            'hue' { Start-HueWorker; if ([string]$m.op -eq 'cc') { $script:HueCc = [bool]$m.on }; $script:Hue.Active = (($script:OsPage -eq 'hue') -or $script:HueCc); $script:HueCmds.Enqueue(($m | ConvertTo-Json -Compress -Depth 5)) }   # deckos-210: Licht im Kontrollzentrum fragt die Bridge ab, solange es offen ist
             'bright' { try { $r = [DeckNative]::Brightness([string]$script:Settings.monitor, [int]$m.value); if ($r -lt 0) { Send-Bright } } catch { Log "Helligkeit: $_" } }
             'reload' { Start-LibraryRefresh; $script:Wv.CoreWebView2.Reload() }
             'photopick' { Select-HomePhoto }
